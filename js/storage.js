@@ -11,6 +11,23 @@
 
   var memoryFallback = null;
   var cachedState = null;
+  var changeListeners = [];
+
+  function onChange(fn) {
+    if (typeof fn === 'function' && changeListeners.indexOf(fn) === -1) {
+      changeListeners.push(fn);
+    }
+  }
+
+  function notifyChange() {
+    for (var i = 0; i < changeListeners.length; i += 1) {
+      try {
+        changeListeners[i](cachedState);
+      } catch (e) {
+        // Ignore listener errors so storage remains reliable
+      }
+    }
+  }
 
   function createDefaultPrefs() {
     return {
@@ -260,23 +277,29 @@
     return cachedState;
   }
 
-  function save(nextState) {
+  function save(nextState, opts) {
     if (nextState) {
       cachedState = nextState;
     } else if (!cachedState) {
       cachedState = createDefaultState();
     }
     var serialized = JSON.stringify(cachedState);
+    var persisted = false;
     if (lsAvailable) {
       try {
         window.localStorage.setItem(STORAGE_KEY, serialized);
-        return true;
+        persisted = true;
       } catch (e) {
         lsAvailable = false;
       }
     }
-    memoryFallback = serialized;
-    return false;
+    if (!persisted) {
+      memoryFallback = serialized;
+    }
+    if (!(opts && opts.silent)) {
+      notifyChange();
+    }
+    return persisted;
   }
 
   function getState() {
@@ -727,7 +750,7 @@
     return JSON.stringify(payload, null, 2);
   }
 
-  function importJSON(raw, mode) {
+  function importJSON(raw, mode, opts) {
     var parsed;
     if (typeof raw === 'string') {
       try {
@@ -768,7 +791,7 @@
 
     if (mode === 'replace') {
       cachedState = incoming;
-      save(cachedState);
+      save(cachedState, opts);
     } else {
       var current = getState();
 
@@ -857,7 +880,7 @@
         });
       }
 
-      save(current);
+      save(current, opts);
     }
 
     return {
@@ -926,6 +949,7 @@
     exportJSON: exportJSON,
     importJSON: importJSON,
     resetAll: resetAll,
-    isPersistent: isPersistent
+    isPersistent: isPersistent,
+    onChange: onChange
   };
 })();

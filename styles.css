@@ -4831,3 +4831,133 @@ html[data-theme="light"] .zhs-hm-cell.is-l4 { background: var(--zhs-primary); bo
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* ==================== 20. Multi-Device Cloud Sync (GitHub Private Gist) ==================== */
+
+.zhs-sync-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zhs-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--zhs-text-muted);
+  flex-shrink: 0;
+}
+
+.zhs-sync-dot.is-synced {
+  background: var(--zhs-success);
+  box-shadow: 0 0 0 2px var(--zhs-success-soft);
+}
+
+.zhs-sync-dot.is-syncing {
+  background: var(--zhs-primary);
+  animation: zhsSyncPulse 1s ease-in-out infinite;
+}
+
+.zhs-sync-dot.is-error {
+  background: var(--zhs-danger);
+  box-shadow: 0 0 0 2px var(--zhs-danger-soft);
+}
+
+@keyframes zhsSyncPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.zhs-sync-card {
+  padding: 14px 16px;
+  border-radius: var(--zhs-r-md);
+  background: var(--zhs-surface-alt);
+  border: 1px solid var(--zhs-primary-border);
+  margin-bottom: 14px;
+}
+
+.zhs-sync-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.zhs-sync-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--zhs-text);
+}
+
+.zhs-sync-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--zhs-primary);
+  text-decoration: none;
+}
+
+.zhs-sync-link:hover {
+  text-decoration: underline;
+}
+
+.zhs-sync-status {
+  padding: 7px 10px;
+  border-radius: var(--zhs-r-sm);
+  font-size: 12.5px;
+  margin-bottom: 10px;
+  background: var(--zhs-surface);
+  border: 1px solid var(--zhs-border);
+  color: var(--zhs-text-secondary);
+}
+
+.zhs-sync-status.is-synced {
+  color: var(--zhs-success);
+  border-color: rgba(94, 168, 132, 0.3);
+  background: var(--zhs-success-soft);
+}
+
+.zhs-sync-status.is-syncing {
+  color: var(--zhs-primary);
+  border-color: var(--zhs-primary-border);
+  background: var(--zhs-primary-soft);
+}
+
+.zhs-sync-status.is-error {
+  color: var(--zhs-danger);
+  border-color: rgba(207, 107, 110, 0.32);
+  background: var(--zhs-danger-soft);
+}
+
+.zhs-sync-field {
+  margin-bottom: 9px;
+}
+
+.zhs-sync-label {
+  display: block;
+  font-size: 12px;
+  color: var(--zhs-text-secondary);
+  margin-bottom: 5px;
+}
+
+.zhs-sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .zhs-sync-card {
+    padding: 12px;
+  }
+
+  .zhs-sync-actions .zhs-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

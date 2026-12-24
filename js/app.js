@@ -67,7 +67,8 @@
     code: '<svg class="zhs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
     play: '<svg class="zhs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
     terminal: '<svg class="zhs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
-    refresh: '<svg class="zhs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>'
+    refresh: '<svg class="zhs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    cloud: '<svg class="zhs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>'
   };
 
   var PAPER_ORDER = {
@@ -1008,7 +1009,7 @@
           '<button class="zhs-btn zhs-btn-ghost zhs-btn-sm" data-action="toggle-theme" title="切换浅色/深色主题">' +
             (isDark ? (ICONS.sun + '<span>浅色</span>') : (ICONS.moon + '<span>深色</span>')) +
           '</button>' +
-          '<button class="zhs-btn zhs-btn-outline zhs-btn-sm" data-action="open-backup" title="备份或偏好设置">备份</button>' +
+          '<button class="zhs-btn zhs-btn-outline zhs-btn-sm zhs-sync-top-btn" data-action="open-backup" title="跨设备云同步、备份或偏好设置">' + getTopbarSyncHtml() + '</button>' +
         '</div>' +
       '</div>';
   }
@@ -2858,18 +2859,144 @@
     }
   }
 
+  function formatSyncTime(ts) {
+    if (!ts) return '尚未同步';
+    var d = new Date(ts);
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    var ss = String(d.getSeconds()).padStart(2, '0');
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh + ':' + mm + ':' + ss;
+  }
+
+  function getTopbarSyncHtml() {
+    var sync = window.ZHS_CLOUD_SYNC ? window.ZHS_CLOUD_SYNC.getStatus() : { enabled: false, status: 'idle' };
+    if (!sync.enabled) {
+      return ICONS.cloud + '<span>备份</span>';
+    }
+    var dotCls = 'zhs-sync-dot';
+    var label = '云同步';
+    if (sync.status === 'syncing') {
+      dotCls += ' is-syncing';
+      label = '同步中';
+    } else if (sync.status === 'error') {
+      dotCls += ' is-error';
+      label = '同步失败';
+    } else if (sync.status === 'synced') {
+      dotCls += ' is-synced';
+      label = '已同步';
+    }
+    return ICONS.cloud + '<span class="' + dotCls + '" aria-hidden="true"></span><span>' + label + '</span>';
+  }
+
+  function refreshSyncUi() {
+    var topBtn = document.querySelector('[data-action="open-backup"].zhs-sync-top-btn');
+    if (topBtn) {
+      topBtn.innerHTML = getTopbarSyncHtml();
+    }
+    var statusEl = document.getElementById('zhs-sync-status-line');
+    if (statusEl && window.ZHS_CLOUD_SYNC) {
+      var st = window.ZHS_CLOUD_SYNC.getStatus();
+      if (!st.enabled) {
+        statusEl.className = 'zhs-sync-status is-idle';
+        statusEl.textContent = '未开启 · 进度仅保存在当前设备浏览器';
+      } else if (st.status === 'syncing') {
+        statusEl.className = 'zhs-sync-status is-syncing';
+        statusEl.textContent = '正在与 GitHub 私密 Gist 双向合并同步…';
+      } else if (st.status === 'error') {
+        statusEl.className = 'zhs-sync-status is-error';
+        statusEl.textContent = '同步失败：' + (st.lastError || '请检查网络或 Token');
+      } else {
+        statusEl.className = 'zhs-sync-status is-synced';
+        statusEl.textContent = '已自动同步 · 上次 ' + formatSyncTime(st.lastSyncAt) + (st.gistId ? ' · Gist ' + st.gistId.slice(0, 8) : '');
+      }
+    }
+    var gistInp = document.getElementById('zhs-sync-gist');
+    if (gistInp && window.ZHS_CLOUD_SYNC) {
+      var cfg = window.ZHS_CLOUD_SYNC.getConfig();
+      if (cfg.gistId && !gistInp.value) {
+        gistInp.value = cfg.gistId;
+      }
+    }
+  }
+
+  function copyTextToClipboard(text, okMsg) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast(okMsg || '已复制到剪贴板', 'success');
+      }).catch(function () {
+        fallbackCopy(text, okMsg);
+      });
+    } else {
+      fallbackCopy(text, okMsg);
+    }
+  }
+
+  function fallbackCopy(text, okMsg) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast(okMsg || '已复制到剪贴板', 'success');
+    } catch (e) {
+      showToast('复制失败，请手动复制', 'error');
+    }
+    document.body.removeChild(ta);
+  }
+
   function openBackupModal() {
     var summary = STORAGE.getSummary(BANK.questions);
     var studyAll = STORAGE.getAllStudyProgress(getSortedChapters());
     var prefs = STORAGE.getPrefs ? STORAGE.getPrefs() : { sound: true, particles: true, tilt: true };
+    var syncCfg = window.ZHS_CLOUD_SYNC ? window.ZHS_CLOUD_SYNC.getConfig() : { enabled: false, token: '', gistId: '' };
+    var syncSt = window.ZHS_CLOUD_SYNC ? window.ZHS_CLOUD_SYNC.getStatus() : { enabled: false, status: 'idle', lastSyncAt: 0, lastError: '' };
+    var syncStatusText = !syncSt.enabled
+      ? '未开启 · 进度仅保存在当前设备浏览器'
+      : syncSt.status === 'syncing'
+        ? '正在与 GitHub 私密 Gist 双向合并同步…'
+        : syncSt.status === 'error'
+          ? '同步失败：' + (syncSt.lastError || '请检查网络或 Token')
+          : '已自动同步 · 上次 ' + formatSyncTime(syncSt.lastSyncAt) + (syncSt.gistId ? ' · Gist ' + syncSt.gistId.slice(0, 8) : '');
+    var syncStatusCls = 'zhs-sync-status is-' + (syncSt.enabled ? syncSt.status : 'idle');
+
     DOM.modalRoot.innerHTML =
       '<div class="zhs-modal-backdrop" data-action="close-modal-bg">' +
         '<div class="zhs-modal" role="dialog" aria-modal="true">' +
           '<div class="zhs-modal-head">' +
-            '<span>学习进度备份与偏好设置</span>' +
+            '<span>云同步、备份与偏好设置</span>' +
             '<button class="zhs-btn zhs-btn-ghost zhs-btn-sm" data-action="close-modal">✕</button>' +
           '</div>' +
           '<div class="zhs-modal-body">' +
+            '<div class="zhs-sync-card">' +
+              '<div class="zhs-sync-head">' +
+                '<div class="zhs-sync-title">' + ICONS.cloud + '<span>跨设备自动云同步（iPhone ↔ 电脑）</span></div>' +
+                '<a class="zhs-sync-link" href="https://github.com/settings/tokens/new?scopes=gist&description=CPP-Ch1-8-Cloud-Sync" target="_blank" rel="noopener">一键生成 GitHub Token ↗</a>' +
+              '</div>' +
+              '<div id="zhs-sync-status-line" class="' + syncStatusCls + '">' + esc(syncStatusText) + '</div>' +
+              '<div class="zhs-sync-field">' +
+                '<label class="zhs-sync-label" for="zhs-sync-token">GitHub Token（仅需勾选 <code>gist</code> 权限，无法访问你的代码仓库）</label>' +
+                '<div style="display:flex;gap:8px;">' +
+                  '<input id="zhs-sync-token" class="zhs-search-input" style="flex:1;min-width:0;" type="password" autocomplete="off" value="' + esc(syncCfg.token || '') + '" placeholder="ghp_...（仅存在本机浏览器）">' +
+                  '<button type="button" class="zhs-btn zhs-btn-outline zhs-btn-sm" data-action="toggle-sync-token-vis">显示</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="zhs-sync-field">' +
+                '<label class="zhs-sync-label" for="zhs-sync-gist">私密 Gist ID（可选，留空将自动查找或创建）</label>' +
+                '<input id="zhs-sync-gist" class="zhs-search-input" style="width:100%;" type="text" autocomplete="off" value="' + esc(syncCfg.gistId || '') + '" placeholder="留空自动查找或创建私密 Gist">' +
+              '</div>' +
+              '<div class="zhs-sync-actions">' +
+                '<button type="button" class="zhs-btn zhs-btn-primary zhs-btn-sm" data-action="save-cloud-sync">保存并立即同步</button>' +
+                (syncSt.enabled ? '<button type="button" class="zhs-btn zhs-btn-outline zhs-btn-sm" data-action="trigger-cloud-sync">' + ICONS.refresh + ' 立即同步</button>' : '') +
+                (syncSt.hasToken ? '<button type="button" class="zhs-btn zhs-btn-outline zhs-btn-sm" data-action="copy-sync-link-mobile">复制 iPhone 配对链接</button>' : '') +
+                (syncSt.hasToken ? '<button type="button" class="zhs-btn zhs-btn-outline zhs-btn-sm" data-action="copy-sync-link-local">复制电脑配对链接</button>' : '') +
+                (syncSt.enabled ? '<button type="button" class="zhs-btn zhs-btn-ghost zhs-btn-sm" data-action="disconnect-cloud-sync">断开</button>' : '') +
+              '</div>' +
+              '<div class="zhs-muted" style="font-size:11.5px;margin-top:8px;line-height:1.5;">开启后每 2.5 秒自动防抖合并上传（只合并取并集/最新，不丢题不覆盖）；配对链接含 <code>gist</code> Token，请仅发给自己。</div>' +
+            '</div>' +
             '<div class="zhs-pref-section">' +
               '<div class="zhs-pref-title">' + ICONS.sliders + ' 氛围与交互偏好</div>' +
               '<div class="zhs-pref-grid">' +
@@ -3552,6 +3679,62 @@
       openBackupModal();
       return;
     }
+    if (action === 'toggle-sync-token-vis') {
+      var tokEl = document.getElementById('zhs-sync-token');
+      if (tokEl) {
+        var nextType = tokEl.type === 'password' ? 'text' : 'password';
+        tokEl.type = nextType;
+        el.textContent = nextType === 'password' ? '显示' : '隐藏';
+      }
+      return;
+    }
+    if (action === 'save-cloud-sync') {
+      if (!window.ZHS_CLOUD_SYNC) return;
+      var tInp = document.getElementById('zhs-sync-token');
+      var gInp = document.getElementById('zhs-sync-gist');
+      window.ZHS_CLOUD_SYNC.saveConfig({
+        token: tInp ? tInp.value : '',
+        gistId: gInp ? gInp.value : ''
+      }).then(function (res) {
+        if (res && res.ok) {
+          showToast('云同步已开启并完成同步' + (res.mergedChanged ? '（已合并云端最新进度）' : ''), 'success');
+          if (DOM.modalRoot.innerHTML) openBackupModal();
+        } else {
+          showToast((res && res.error) ? res.error : '云同步失败', 'error');
+        }
+      });
+      return;
+    }
+    if (action === 'trigger-cloud-sync') {
+      if (!window.ZHS_CLOUD_SYNC) return;
+      window.ZHS_CLOUD_SYNC.syncNow('manual').then(function (res) {
+        if (res && res.ok) {
+          showToast(res.mergedChanged ? '同步完成，已合并云端进度' : '已是最新进度，无需更新', 'success');
+        } else if (res && res.error) {
+          showToast('同步失败：' + res.error, 'error');
+        }
+      });
+      return;
+    }
+    if (action === 'copy-sync-link-mobile') {
+      if (!window.ZHS_CLOUD_SYNC) return;
+      var mLink = window.ZHS_CLOUD_SYNC.buildPairLink('https://fzy123-1.github.io/cpp-ch1-8-review/');
+      if (mLink) copyTextToClipboard(mLink, '已复制 iPhone 配对链接，发到手机 Safari 打开即可自动绑定');
+      return;
+    }
+    if (action === 'copy-sync-link-local') {
+      if (!window.ZHS_CLOUD_SYNC) return;
+      var lLink = window.ZHS_CLOUD_SYNC.buildPairLink('http://localhost:8766/');
+      if (lLink) copyTextToClipboard(lLink, '已复制电脑配对链接，在电脑浏览器打开即可自动绑定');
+      return;
+    }
+    if (action === 'disconnect-cloud-sync') {
+      if (!window.ZHS_CLOUD_SYNC) return;
+      window.ZHS_CLOUD_SYNC.disconnect();
+      showToast('已断开云同步（本地进度完整保留）', 'info');
+      openBackupModal();
+      return;
+    }
     if (action === 'export-json') {
       var raw = STORAGE.exportJSON();
       var blob = new Blob([raw], { type: 'application/json;charset=utf-8' });
@@ -4211,6 +4394,27 @@
     applyTheme(STORAGE.getTheme());
     renderAll();
     detectCppRunnerHealth();
+    if (window.ZHS_CLOUD_SYNC) {
+      window.ZHS_CLOUD_SYNC.onStatusChange(function () {
+        refreshSyncUi();
+      });
+      window.ZHS_CLOUD_SYNC.onDataMerged(function (info) {
+        var ae = document.activeElement;
+        var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+        if (!typing) {
+          renderAll();
+        }
+        if (info && info.reason === 'pair') {
+          showToast('已完成设备配对并自动同步云端进度', 'success');
+        } else {
+          showToast('已自动合并另一设备的最新进度', 'info');
+        }
+      });
+      var syncBoot = window.ZHS_CLOUD_SYNC.init();
+      if (syncBoot && syncBoot.paired) {
+        showToast('正在从云端拉取并合并进度…', 'info');
+      }
+    }
     if (window.ZHS_DELIGHT && window.ZHS_DELIGHT.particles) {
       window.ZHS_DELIGHT.particles.init();
     }
